@@ -1,5 +1,7 @@
+
 /* ===================================
    BURTONIA - Database
+   JAVÍTOTT VERZIÓ
 =================================== */
 
 const STORAGE_KEY = "burtonia";
@@ -33,11 +35,8 @@ let db = {
 
 
 let currentView = "home";
-
 let currentList = "all";
-
 let selectedItem = null;
-
 let editMode = false;
 
 
@@ -47,11 +46,7 @@ let editMode = false;
 
 async function loadDB() {
 
-    const saved =
-        localStorage.getItem(
-            STORAGE_KEY
-        );
-
+    const saved = localStorage.getItem(STORAGE_KEY);
 
     /* ===================================
        HELYI ADATOK
@@ -61,9 +56,7 @@ async function loadDB() {
 
         try {
 
-            const parsed =
-                JSON.parse(saved);
-
+            const parsed = JSON.parse(saved);
 
             if (
                 parsed &&
@@ -118,17 +111,15 @@ async function loadDB() {
     }
 
 
-    db.lists.forEach(
-        list => {
+    db.lists.forEach(list => {
 
-            if (!list.icon) {
+        if (!list.icon) {
 
-                list.icon = "📝";
-
-            }
+            list.icon = "📝";
 
         }
-    );
+
+    });
 
 
     /* ===================================
@@ -136,11 +127,8 @@ async function loadDB() {
     =================================== */
 
     localStorage.setItem(
-
         STORAGE_KEY,
-
         JSON.stringify(db)
-
     );
 
 }
@@ -153,18 +141,14 @@ async function loadDB() {
 function saveDB() {
 
     localStorage.setItem(
-
         STORAGE_KEY,
-
         JSON.stringify(db)
-
     );
 
 
-    /*
-       Automatikus felhőszinkron,
-       ha a felhő már be van jelentkezve.
-    */
+    /* ===================================
+       AUTOMATIKUS FELHŐSZINKRON
+    =================================== */
 
     if (
         typeof syncDBToCloud === "function"
@@ -183,97 +167,38 @@ function saveDB() {
 
 let burtoniaAppStarted = false;
 
+let burtoniaStartPromise = null;
+
 
 async function startBurtoniaApp() {
 
-    if (burtoniaAppStarted) {
+    /* ===================================
+       EGYSZERES INDÍTÁS
+    =================================== */
 
-        return;
+    if (burtoniaStartPromise) {
+
+        return burtoniaStartPromise;
 
     }
 
 
-    burtoniaAppStarted = true;
+    burtoniaStartPromise = (async () => {
 
-
-    try {
-
-        /* ===================================
-           HELYI ADATOK
-        =================================== */
-
-        await loadDB();
-
-
-        /* ===================================
-           FELÜLET
-        =================================== */
-
-        if (
-            typeof render === "function"
-        ) {
-
-            render();
-
-        }
-
-
-        /* ===================================
-           FELHŐ
-        =================================== */
-
-        if (
-            typeof initCloudSync === "function"
-        ) {
-
-            try {
-
-                await initCloudSync();
-
-            } catch (cloudError) {
-
-                /*
-                   A felhő hibája NE akadályozza
-                   meg a helyi alkalmazást.
-                */
-
-                console.warn(
-                    "BURTONIA: felhő inicializálási hiba:",
-                    cloudError
-                );
-
-            }
-
-        }
-
-
-        /* ===================================
-           FELHŐ UTÁNI FRISSÍTÉS
-        =================================== */
-
-        if (
-            typeof render === "function"
-        ) {
-
-            render();
-
-        }
-
-
-    } catch (error) {
-
-        console.error(
-            "BURTONIA: alkalmazásindítási hiba:",
-            error
-        );
-
-
-        /*
-           Végső próbálkozás:
-           a helyi felület akkor is jelenjen meg.
-        */
+        burtoniaAppStarted = true;
 
         try {
+
+            /* ===============================
+               HELYI ADATOK
+            =============================== */
+
+            await loadDB();
+
+
+            /* ===============================
+               FELÜLET
+            =============================== */
 
             if (
                 typeof render === "function"
@@ -283,41 +208,100 @@ async function startBurtoniaApp() {
 
             }
 
-        } catch (renderError) {
+
+            /* ===============================
+               FELHŐ INICIALIZÁLÁSA
+            =============================== */
+
+            if (
+                typeof initCloudSync === "function"
+            ) {
+
+                try {
+
+                    await initCloudSync();
+
+                } catch (cloudError) {
+
+                    console.warn(
+                        "BURTONIA: felhő inicializálási hiba:",
+                        cloudError
+                    );
+
+                }
+
+            }
+
+
+            /* ===============================
+               FELHŐ UTÁNI FRISSÍTÉS
+            =============================== */
+
+            if (
+                typeof render === "function"
+            ) {
+
+                render();
+
+            }
+
+
+        } catch (error) {
 
             console.error(
-                "BURTONIA: render hiba:",
-                renderError
+                "BURTONIA: alkalmazásindítási hiba:",
+                error
             );
+
+
+            /* ===============================
+               HELYI FELÜLET BIZTOSÍTÁSA
+            =============================== */
+
+            try {
+
+                if (
+                    typeof render === "function"
+                ) {
+
+                    render();
+
+                }
+
+            } catch (renderError) {
+
+                console.error(
+                    "BURTONIA: render hiba:",
+                    renderError
+                );
+
+            }
 
         }
 
-    }
+    })();
+
+    return burtoniaStartPromise;
 
 }
 
 
 /* ===================================
-   FONTOS:
-   AZ APP.JS NINCS BENNE AZ INDEX.HTML-BEN
+   AUTOMATIKUS INDÍTÁS
 =================================== */
 
-/*
-   Ez a fájl viszont be van töltve.
-
-   Ezért innen indítjuk az alkalmazást,
-   miután az összes script betöltődött.
-*/
-
-
 window.addEventListener(
+
     "load",
+
     function() {
 
         startBurtoniaApp();
 
     },
+
     {
         once: true
     }
+
 );
