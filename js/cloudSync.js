@@ -1,6 +1,8 @@
+
 /* ===================================
    BURTONIA - Cloud Sync
    Supabase + Magic Link authentication
+   JAVÍTOTT VERZIÓ
 =================================== */
 
 let cloudClient = null;
@@ -8,11 +10,12 @@ let cloudUser = null;
 let cloudReady = false;
 let cloudSyncInProgress = false;
 
-const CLOUD_TABLE =
-    "burtonia_data";
+// ÚJ: Egyszeres inicializálás és Auth-figyelő
+let cloudInitPromise = null;
+let cloudAuthSubscription = null;
 
-const CLOUD_ROW_ID =
-    "burtonia";
+const CLOUD_TABLE = "burtonia_data";
+const CLOUD_ROW_ID = "burtonia";
 
 
 /* ===================================
@@ -22,23 +25,12 @@ const CLOUD_ROW_ID =
 function cloudIsConfigured() {
 
     return Boolean(
-
         window.BURTONIA_CLOUD &&
-
         window.BURTONIA_CLOUD.enabled &&
-
         window.BURTONIA_CLOUD.supabaseUrl &&
-
         window.BURTONIA_CLOUD.supabaseAnonKey &&
-
-        !window.BURTONIA_CLOUD.supabaseUrl.includes(
-            "IDE_JON"
-        ) &&
-
-        !window.BURTONIA_CLOUD.supabaseAnonKey.includes(
-            "IDE_JON"
-        )
-
+        !window.BURTONIA_CLOUD.supabaseUrl.includes("IDE_JON") &&
+        !window.BURTONIA_CLOUD.supabaseAnonKey.includes("IDE_JON")
     );
 
 }
@@ -48,30 +40,14 @@ function cloudIsConfigured() {
    ÁLLAPOTÜZENET
 =================================== */
 
-function setCloudStatus(
-    text,
-    state = ""
-) {
+function setCloudStatus(text, state = "") {
 
-    const element =
-        document.getElementById(
-            "cloudSyncStatus"
-        );
+    const element = document.getElementById("cloudSyncStatus");
 
+    if (!element) return;
 
-    if (!element) {
-
-        return;
-
-    }
-
-
-    element.textContent =
-        text;
-
-
-    element.dataset.state =
-        state;
+    element.textContent = text;
+    element.dataset.state = state;
 
 }
 
@@ -82,161 +58,69 @@ function setCloudStatus(
 
 function updateCloudUI() {
 
-    const loginButton =
-        document.getElementById(
-            "cloudLoginButton"
-        );
+    const loginButton = document.getElementById("cloudLoginButton");
+    const logoutButton = document.getElementById("cloudLogoutButton");
+    const actions = document.getElementById("cloudSyncActions");
+    const email = document.getElementById("cloudEmail");
 
-
-    const logoutButton =
-        document.getElementById(
-            "cloudLogoutButton"
-        );
-
-
-    const actions =
-        document.getElementById(
-            "cloudSyncActions"
-        );
-
-
-    const email =
-        document.getElementById(
-            "cloudEmail"
-        );
-
-
-    if (
-        !loginButton ||
-        !logoutButton ||
-        !actions
-    ) {
-
-        return;
-
-    }
-
-
-    /* ===================================
-       NINCS BEÁLLÍTVA
-    =================================== */
+    if (!loginButton || !logoutButton || !actions) return;
 
     if (!cloudIsConfigured()) {
 
-        loginButton.style.display =
-            "block";
-
-        logoutButton.style.display =
-            "none";
-
-        actions.style.display =
-            "none";
-
+        loginButton.style.display = "block";
+        logoutButton.style.display = "none";
+        actions.style.display = "none";
 
         setCloudStatus(
-
             "A felhő még nincs beállítva. Ellenőrizd a js/config.js fájlt.",
-
             "error"
-
         );
-
 
         return;
 
     }
-
-
-    /* ===================================
-       INICIALIZÁLÁS
-    =================================== */
 
     if (!cloudReady) {
 
-        loginButton.style.display =
-            "block";
-
-        logoutButton.style.display =
-            "none";
-
-        actions.style.display =
-            "none";
-
+        loginButton.style.display = "block";
+        logoutButton.style.display = "none";
+        actions.style.display = "none";
 
         setCloudStatus(
-
             "☁️ Felhő inicializálása...",
-
             "loading"
-
         );
-
 
         return;
 
     }
-
-
-    /* ===================================
-       BEJELENTKEZVE
-    =================================== */
 
     if (cloudUser) {
 
-        loginButton.style.display =
-            "none";
-
-        logoutButton.style.display =
-            "block";
-
-        actions.style.display =
-            "flex";
-
+        loginButton.style.display = "none";
+        logoutButton.style.display = "block";
+        actions.style.display = "flex";
 
         if (email) {
-
-            email.value =
-                cloudUser.email || "";
-
+            email.value = cloudUser.email || "";
         }
 
-
         setCloudStatus(
-
-            `☁️ Bejelentkezve: ${
-                cloudUser.email || "felhasználó"
-            }`,
-
+            `☁️ Bejelentkezve: ${cloudUser.email || "felhasználó"}`,
             "connected"
-
         );
-
 
         return;
 
     }
 
-
-    /* ===================================
-       NINCS BEJELENTKEZVE
-    =================================== */
-
-    loginButton.style.display =
-        "block";
-
-    logoutButton.style.display =
-        "none";
-
-    actions.style.display =
-        "none";
-
+    loginButton.style.display = "block";
+    logoutButton.style.display = "none";
+    actions.style.display = "none";
 
     setCloudStatus(
-
         "Nincs bejelentkezve.",
-
         "offline"
-
     );
 
 }
@@ -246,36 +130,25 @@ function updateCloudUI() {
    TIMEOUT SEGÉDFÜGGVÉNY
 =================================== */
 
-function withTimeout(
-    promise,
-    milliseconds
-) {
+function withTimeout(promise, milliseconds) {
 
     return Promise.race([
 
         promise,
 
-        new Promise(
-            (_, reject) => {
+        new Promise((_, reject) => {
 
-                setTimeout(
+            setTimeout(() => {
 
-                    () => {
-
-                        reject(
-                            new Error(
-                                "A Supabase válaszára túl sokat kellett várni."
-                            )
-                        );
-
-                    },
-
-                    milliseconds
-
+                reject(
+                    new Error(
+                        "A Supabase válaszára túl sokat kellett várni."
+                    )
                 );
 
-            }
-        )
+            }, milliseconds);
+
+        })
 
     ]);
 
@@ -288,117 +161,56 @@ function withTimeout(
 
 async function handleAuthRedirect() {
 
-    if (!cloudClient) {
+    if (!cloudClient) return;
 
-        return;
+    const hash = window.location.hash || "";
 
-    }
-
-
-    const hash =
-        window.location.hash || "";
-
-
-    if (
-        !hash ||
-        !hash.includes("access_token")
-    ) {
-
-        return;
-
-    }
-
+    if (!hash || !hash.includes("access_token")) return;
 
     try {
 
-        const params =
-            new URLSearchParams(
-                hash.substring(1)
-            );
+        const params = new URLSearchParams(hash.substring(1));
 
+        const accessToken = params.get("access_token");
+        const refreshToken = params.get("refresh_token");
 
-        const accessToken =
-            params.get(
-                "access_token"
-            );
-
-
-        const refreshToken =
-            params.get(
-                "refresh_token"
-            );
-
-
-        if (
-            !accessToken ||
-            !refreshToken
-        ) {
-
-            return;
-
-        }
-
+        if (!accessToken || !refreshToken) return;
 
         setCloudStatus(
             "☁️ Bejelentkezés feldolgozása...",
             "loading"
         );
 
+        const result = await withTimeout(
 
-        const result =
-            await withTimeout(
+            cloudClient.auth.setSession({
 
-                cloudClient.auth.setSession({
+                access_token: accessToken,
+                refresh_token: refreshToken
 
-                    access_token:
-                        accessToken,
+            }),
 
-                    refresh_token:
-                        refreshToken
+            10000
 
-                }),
-
-                10000
-
-            );
-
+        );
 
         if (result.error) {
-
             throw result.error;
-
         }
 
-
-        /*
-           A tokeneket tartalmazó hash
-           már nem szükséges.
-        */
-
-        if (
-            window.history &&
-            window.history.replaceState
-        ) {
+        if (window.history && window.history.replaceState) {
 
             window.history.replaceState(
-
                 null,
-
                 document.title,
-
-                window.location.pathname +
-                window.location.search
-
+                window.location.pathname + window.location.search
             );
 
         }
 
-
-        cloudUser =
-            result.data.session
-                ? result.data.session.user
-                : null;
-
+        cloudUser = result.data.session
+            ? result.data.session.user
+            : null;
 
     } catch (error) {
 
@@ -418,52 +230,38 @@ async function handleAuthRedirect() {
 
 
 /* ===================================
-   FELHŐ INICIALIZÁLÁSA
+   FELHŐ INICIALIZÁLÁSA - BELSŐ
 =================================== */
 
-async function initCloudSync() {
+async function initCloudSyncInternal() {
 
     updateCloudUI();
 
-
-    /* ===================================
-       KONFIG ELLENŐRZÉS
-    =================================== */
-
     if (!cloudIsConfigured()) {
-
         return;
-
     }
-
-
-    /* ===================================
-       SUPABASE ELLENŐRZÉS
-    =================================== */
 
     if (!window.supabase) {
 
         setCloudStatus(
-
             "A Supabase könyvtár nem töltődött be.",
-
             "error"
-
         );
 
         return;
 
     }
 
-
     try {
 
         /* ===================================
-           CLIENT LÉTREHOZÁSA
+           SUPABASE KLIENS
+           CSAK EGYSZER HOZZUK LÉTRE
         =================================== */
 
-        cloudClient =
-            window.supabase.createClient(
+        if (!cloudClient) {
+
+            cloudClient = window.supabase.createClient(
 
                 window.BURTONIA_CLOUD.supabaseUrl,
 
@@ -473,20 +271,17 @@ async function initCloudSync() {
 
                     auth: {
 
-                        persistSession:
-                            true,
-
-                        autoRefreshToken:
-                            true,
-
-                        detectSessionInUrl:
-                            true
+                        persistSession: true,
+                        autoRefreshToken: true,
+                        detectSessionInUrl: true
 
                     }
 
                 }
 
             );
+
+        }
 
 
         /* ===================================
@@ -502,55 +297,38 @@ async function initCloudSync() {
 
         let sessionResult;
 
-
         try {
 
-            sessionResult =
-                await withTimeout(
+            sessionResult = await withTimeout(
 
-                    cloudClient.auth.getSession(),
+                cloudClient.auth.getSession(),
 
-                    10000
+                10000
 
-                );
+            );
 
         } catch (sessionError) {
 
             console.warn(
-
                 "BURTONIA: getSession timeout/error:",
-
                 sessionError
-
             );
 
-
-            /*
-               Ha a session lekérés valamiért
-               beragad mobilon/tableten,
-               megpróbáljuk közvetlenül
-               lekérni a felhasználót.
-            */
-
             sessionResult = {
+
                 data: {
                     session: null
                 },
+
                 error: null
+
             };
 
         }
 
-
-        if (
-            sessionResult &&
-            sessionResult.error
-        ) {
-
+        if (sessionResult && sessionResult.error) {
             throw sessionResult.error;
-
         }
-
 
         cloudUser =
 
@@ -567,11 +345,67 @@ async function initCloudSync() {
            FELHŐ KÉSZ
         =================================== */
 
-        cloudReady =
-            true;
-
+        cloudReady = true;
 
         updateCloudUI();
+
+
+        /* ===================================
+           AUTH VÁLTOZÁS FIGYELÉSE
+           CSAK EGYSZER REGISZTRÁLJUK
+        =================================== */
+
+        if (!cloudAuthSubscription) {
+
+            const authResult =
+                cloudClient.auth.onAuthStateChange(
+
+                    (event, session) => {
+
+                        cloudUser = session
+                            ? session.user
+                            : null;
+
+                        updateCloudUI();
+
+
+                        /* ===============================
+                           BEJELENTKEZÉS
+                        =============================== */
+
+                        if (
+                            cloudUser &&
+                            (
+                                event === "SIGNED_IN" ||
+                                event === "INITIAL_SESSION"
+                            )
+                        ) {
+
+                            setTimeout(async () => {
+
+                                const loaded = await pullCloudDB(false);
+
+                                if (
+                                    loaded &&
+                                    typeof render === "function"
+                                ) {
+
+                                    render();
+
+                                }
+
+                            }, 300);
+
+                        }
+
+                    }
+
+                );
+
+            cloudAuthSubscription =
+                authResult.data.subscription;
+
+        }
 
 
         /* ===================================
@@ -581,17 +415,11 @@ async function initCloudSync() {
         if (cloudUser) {
 
             setCloudStatus(
-
                 "☁️ Felhő adatok betöltése...",
-
                 "loading"
-
             );
 
-
-            const loaded =
-                await pullCloudDB(false);
-
+            const loaded = await pullCloudDB(false);
 
             if (
                 loaded &&
@@ -604,96 +432,57 @@ async function initCloudSync() {
 
         }
 
-
-        /* ===================================
-           AUTH VÁLTOZÁS FIGYELÉSE
-        =================================== */
-
-        cloudClient.auth.onAuthStateChange(
-
-            (event, session) => {
-
-                cloudUser =
-                    session
-                        ? session.user
-                        : null;
-
-
-                updateCloudUI();
-
-
-                /* ===============================
-                   BEJELENTKEZÉS
-                =============================== */
-
-                if (
-                    cloudUser &&
-                    (
-                        event === "SIGNED_IN" ||
-                        event === "INITIAL_SESSION"
-                    )
-                ) {
-
-                    setTimeout(
-
-                        async () => {
-
-                            const loaded =
-                                await pullCloudDB(false);
-
-
-                            if (
-                                loaded &&
-                                typeof render === "function"
-                            ) {
-
-                                render();
-
-                            }
-
-                        },
-
-                        300
-
-                    );
-
-                }
-
-            }
-
-        );
-
-
         updateCloudUI();
-
 
     } catch (error) {
 
         console.error(
-
             "BURTONIA cloud init error:",
-
             error
-
         );
 
-
-        cloudReady =
-            false;
-
+        cloudReady = false;
 
         updateCloudUI();
 
-
         setCloudStatus(
-
             "Nem sikerült kapcsolódni a felhőhöz.",
-
             "error"
-
         );
 
     }
+
+}
+
+
+/* ===================================
+   FELHŐ INICIALIZÁLÁSA
+   EGYSZERES INDÍTÁSI VÉDELEM
+=================================== */
+
+function initCloudSync() {
+
+    // Ha már fut vagy sikeresen lefutott,
+    // ugyanazt a folyamatot használjuk.
+
+    if (cloudInitPromise) {
+        return cloudInitPromise;
+    }
+
+    cloudInitPromise = (async () => {
+
+        await initCloudSyncInternal();
+
+        // Sikertelen inicializálás után
+        // engedélyezzük az újrapróbálást.
+
+        if (!cloudReady) {
+            cloudInitPromise = null;
+        }
+
+    })();
+
+    return cloudInitPromise;
 
 }
 
@@ -704,161 +493,104 @@ async function initCloudSync() {
 
 async function requestCloudLogin() {
 
-    if (
-        !cloudReady ||
-        !cloudClient
-    ) {
+    if (!cloudReady || !cloudClient) {
 
         alert(
-
             "A felhő még nem áll készen. Próbáld újra néhány másodperc múlva."
-
         );
 
         return;
 
     }
 
+    const emailInput = document.getElementById("cloudEmail");
 
-    const emailInput =
-        document.getElementById(
-            "cloudEmail"
-        );
-
-
-    const email =
-        emailInput
-            ? emailInput.value.trim()
-            : "";
-
+    const email = emailInput
+        ? emailInput.value.trim()
+        : "";
 
     if (!email) {
 
-        alert(
-            "Adj meg egy e-mail címet!"
-        );
+        alert("Adj meg egy e-mail címet!");
 
         return;
 
     }
-
 
     const redirectTo =
         window.location.origin +
         window.location.pathname;
 
-
     try {
 
         const loginButton =
-            document.getElementById(
-                "cloudLoginButton"
-            );
-
+            document.getElementById("cloudLoginButton");
 
         if (loginButton) {
 
-            loginButton.disabled =
-                true;
-
-            loginButton.textContent =
-                "✉️ Küldés...";
+            loginButton.disabled = true;
+            loginButton.textContent = "✉️ Küldés...";
 
         }
 
-
         setCloudStatus(
-
             "✉️ Belépési link küldése...",
-
             "loading"
-
         );
-
 
         const result =
             await cloudClient.auth.signInWithOtp({
 
-                email:
-                    email,
+                email: email,
 
                 options: {
 
-                    emailRedirectTo:
-                        redirectTo
+                    emailRedirectTo: redirectTo
 
                 }
 
             });
 
-
         if (result.error) {
-
             throw result.error;
-
         }
 
-
         setCloudStatus(
-
             "✉️ Belépési link elküldve. Nézd meg az e-mailjeidet!",
-
             "connected"
-
         );
-
 
         alert(
-
             "A belépési linket elküldtem az e-mail címedre.\n\n" +
             "Nyisd meg az e-mailt, majd kattints a linkre."
-
         );
-
 
     } catch (error) {
 
         console.error(
-
             "BURTONIA login error:",
-
             error
-
         );
-
 
         setCloudStatus(
-
             "Nem sikerült elküldeni a belépési linket.",
-
             "error"
-
         );
-
 
         alert(
-
             "Nem sikerült elküldeni a belépési linket.\n\n" +
             error.message
-
         );
-
 
     } finally {
 
         const loginButton =
-            document.getElementById(
-                "cloudLoginButton"
-            );
-
+            document.getElementById("cloudLoginButton");
 
         if (loginButton) {
 
-            loginButton.disabled =
-                false;
-
-            loginButton.textContent =
-                "✉️ Belépési link küldése";
+            loginButton.disabled = false;
+            loginButton.textContent = "✉️ Belépési link küldése";
 
         }
 
@@ -873,58 +605,35 @@ async function requestCloudLogin() {
 
 async function logoutCloud() {
 
-    if (!cloudClient) {
-
-        return;
-
-    }
-
+    if (!cloudClient) return;
 
     try {
 
-        const result =
-            await cloudClient.auth.signOut();
-
+        const result = await cloudClient.auth.signOut();
 
         if (result.error) {
-
             throw result.error;
-
         }
 
-
-        cloudUser =
-            null;
-
+        cloudUser = null;
 
         updateCloudUI();
 
-
         setCloudStatus(
-
             "Nincs bejelentkezve.",
-
             "offline"
-
         );
-
 
     } catch (error) {
 
         console.error(
-
             "BURTONIA logout error:",
-
             error
-
         );
 
-
         alert(
-
             "Nem sikerült kijelentkezni.\n\n" +
             error.message
-
         );
 
     }
@@ -938,14 +647,9 @@ async function logoutCloud() {
 
 function getLocalDBCopy() {
 
-    if (
-        typeof db === "undefined"
-    ) {
-
+    if (typeof db === "undefined") {
         return null;
-
     }
-
 
     return JSON.parse(
         JSON.stringify(db)
@@ -958,9 +662,7 @@ function getLocalDBCopy() {
    FELHŐBE MENTÉS
 =================================== */
 
-async function pushCloudDB(
-    showMessage = false
-) {
+async function pushCloudDB(showMessage = false) {
 
     if (
         !cloudUser ||
@@ -972,133 +674,89 @@ async function pushCloudDB(
 
     }
 
-
     if (cloudSyncInProgress) {
-
         return false;
-
     }
 
-
-    const localDB =
-        getLocalDBCopy();
-
+    const localDB = getLocalDBCopy();
 
     if (!localDB) {
-
         return false;
-
     }
 
-
-    cloudSyncInProgress =
-        true;
-
+    cloudSyncInProgress = true;
 
     try {
 
         const payload = {
 
-            id:
-                CLOUD_ROW_ID,
+            id: CLOUD_ROW_ID,
 
-            user_id:
-                cloudUser.id,
+            user_id: cloudUser.id,
 
-            data:
-                localDB,
+            data: localDB,
 
-            updated_at:
-                new Date().toISOString()
+            updated_at: new Date().toISOString()
 
         };
 
+        const result = await cloudClient
+            .from(CLOUD_TABLE)
+            .upsert(
 
-        const result =
-            await cloudClient
+                payload,
 
-                .from(CLOUD_TABLE)
+                {
+                    onConflict: "user_id"
+                }
 
-                .upsert(
-
-                    payload,
-
-                    {
-                        onConflict:
-                            "user_id"
-                    }
-
-                );
-
+            );
 
         if (result.error) {
-
             throw result.error;
-
         }
 
-
         setCloudStatus(
-
             "☁️ Szinkronizálva",
-
             "connected"
-
         );
-
 
         if (showMessage) {
 
             alert(
-
                 "☁️ A BURTONIA könyvtár sikeresen felkerült a felhőbe."
-
             );
 
         }
 
-
         return true;
-
 
     } catch (error) {
 
         console.error(
-
             "BURTONIA push error:",
-
             error
-
         );
-
 
         setCloudStatus(
-
             "A felhőbe mentés nem sikerült.",
-
             "error"
-
         );
-
 
         if (showMessage) {
 
             alert(
-
                 "Nem sikerült a felhőbe menteni.\n\n" +
                 error.message
-
             );
 
         }
-
 
         return false;
 
     } finally {
 
-        cloudSyncInProgress =
-            false;
+        cloudSyncInProgress = false;
 
     }
 
@@ -1109,9 +767,7 @@ async function pushCloudDB(
    FELHŐBŐL BETÖLTÉS
 =================================== */
 
-async function pullCloudDB(
-    showMessage = false
-) {
+async function pullCloudDB(showMessage = false) {
 
     if (
         !cloudUser ||
@@ -1123,41 +779,22 @@ async function pullCloudDB(
 
     }
 
-
     if (cloudSyncInProgress) {
-
         return false;
-
     }
 
-
-    cloudSyncInProgress =
-        true;
-
+    cloudSyncInProgress = true;
 
     try {
 
-        const result =
-            await cloudClient
-
-                .from(CLOUD_TABLE)
-
-                .select(
-                    "data, updated_at"
-                )
-
-                .eq(
-                    "user_id",
-                    cloudUser.id
-                )
-
-                .maybeSingle();
-
+        const result = await cloudClient
+            .from(CLOUD_TABLE)
+            .select("data, updated_at")
+            .eq("user_id", cloudUser.id)
+            .maybeSingle();
 
         if (result.error) {
-
             throw result.error;
-
         }
 
 
@@ -1168,13 +805,9 @@ async function pullCloudDB(
         if (!result.data) {
 
             setCloudStatus(
-
                 "☁️ Nincs még felhőben mentett könyvtár.",
-
                 "connected"
-
             );
-
 
             return false;
 
@@ -1191,13 +824,9 @@ async function pullCloudDB(
         ) {
 
             setCloudStatus(
-
                 "A felhőben lévő adat hibás.",
-
                 "error"
-
             );
-
 
             return false;
 
@@ -1208,21 +837,14 @@ async function pullCloudDB(
            FELHŐS ADAT BETÖLTÉSE
         =================================== */
 
-        db =
-            result.data.data;
-
+        db = result.data.data;
 
         if (!Array.isArray(db.lists)) {
-
             db.lists = [];
-
         }
 
-
         if (!Array.isArray(db.items)) {
-
             db.items = [];
-
         }
 
 
@@ -1230,20 +852,13 @@ async function pullCloudDB(
            RÉGI LISTÁK JAVÍTÁSA
         =================================== */
 
-        db.lists.forEach(
+        db.lists.forEach(list => {
 
-            list => {
-
-                if (!list.icon) {
-
-                    list.icon =
-                        "📝";
-
-                }
-
+            if (!list.icon) {
+                list.icon = "📝";
             }
 
-        );
+        });
 
 
         /* ===================================
@@ -1251,11 +866,8 @@ async function pullCloudDB(
         =================================== */
 
         localStorage.setItem(
-
             STORAGE_KEY,
-
             JSON.stringify(db)
-
         );
 
 
@@ -1263,91 +875,62 @@ async function pullCloudDB(
            DÁTUM
         =================================== */
 
-        const date =
-            result.data.updated_at
+        const date = result.data.updated_at
 
-                ? new Date(
-                    result.data.updated_at
-                ).toLocaleString(
-                    "hu-HU"
-                )
+            ? new Date(
+                result.data.updated_at
+            ).toLocaleString("hu-HU")
 
-                : "";
-
+            : "";
 
         setCloudStatus(
 
             "☁️ Felhő szinkronizálva" +
-
-            (
-                date
-                    ? ` • ${date}`
-                    : ""
-            ),
+            (date ? ` • ${date}` : ""),
 
             "connected"
 
         );
-
 
         if (showMessage) {
 
             alert(
 
                 "☁️ A felhős BURTONIA könyvtár betöltve." +
-
-                (
-                    date
-                        ? `\n\nUtolsó módosítás: ${date}`
-                        : ""
-                )
+                (date ? `\n\nUtolsó módosítás: ${date}` : "")
 
             );
 
         }
 
-
         return true;
-
 
     } catch (error) {
 
         console.error(
-
             "BURTONIA pull error:",
-
             error
-
         );
-
 
         setCloudStatus(
-
             "A felhőből betöltés nem sikerült.",
-
             "error"
-
         );
-
 
         if (showMessage) {
 
             alert(
-
                 "Nem sikerült a felhőből betölteni.\n\n" +
                 error.message
-
             );
 
         }
-
 
         return false;
 
     } finally {
 
-        cloudSyncInProgress =
-            false;
+        cloudSyncInProgress = false;
 
     }
 
@@ -1360,19 +943,9 @@ async function pullCloudDB(
 
 function syncDBToCloud() {
 
-    if (!cloudUser) {
+    if (!cloudUser) return;
 
-        return;
-
-    }
-
-
-    if (!cloudReady) {
-
-        return;
-
-    }
-
+    if (!cloudReady) return;
 
     pushCloudDB(false);
 
@@ -1386,27 +959,16 @@ function syncDBToCloud() {
 function setupCloudButtons() {
 
     const loginButton =
-        document.getElementById(
-            "cloudLoginButton"
-        );
-
+        document.getElementById("cloudLoginButton");
 
     const logoutButton =
-        document.getElementById(
-            "cloudLogoutButton"
-        );
-
+        document.getElementById("cloudLogoutButton");
 
     const uploadButton =
-        document.getElementById(
-            "cloudUploadButton"
-        );
-
+        document.getElementById("cloudUploadButton");
 
     const downloadButton =
-        document.getElementById(
-            "cloudDownloadButton"
-        );
+        document.getElementById("cloudDownloadButton");
 
 
     /* ===================================
@@ -1415,8 +977,7 @@ function setupCloudButtons() {
 
     if (loginButton) {
 
-        loginButton.onclick =
-            requestCloudLogin;
+        loginButton.onclick = requestCloudLogin;
 
     }
 
@@ -1427,8 +988,7 @@ function setupCloudButtons() {
 
     if (logoutButton) {
 
-        logoutButton.onclick =
-            logoutCloud;
+        logoutButton.onclick = logoutCloud;
 
     }
 
@@ -1439,27 +999,19 @@ function setupCloudButtons() {
 
     if (uploadButton) {
 
-        uploadButton.onclick =
-            async () => {
+        uploadButton.onclick = async () => {
 
-                const confirmed =
-                    confirm(
+            const confirmed = confirm(
 
-                        "A jelenlegi ezen az eszközön lévő BURTONIA könyvtár felülírja a felhőben lévő változatot.\n\nBiztosan folytatod?"
+                "A jelenlegi ezen az eszközön lévő BURTONIA könyvtár felülírja a felhőben lévő változatot.\n\nBiztosan folytatod?"
 
-                    );
+            );
 
+            if (!confirmed) return;
 
-                if (!confirmed) {
+            await pushCloudDB(true);
 
-                    return;
-
-                }
-
-
-                await pushCloudDB(true);
-
-            };
+        };
 
     }
 
@@ -1470,41 +1022,30 @@ function setupCloudButtons() {
 
     if (downloadButton) {
 
-        downloadButton.onclick =
-            async () => {
+        downloadButton.onclick = async () => {
 
-                const confirmed =
-                    confirm(
+            const confirmed = confirm(
 
-                        "A felhőből betöltött BURTONIA könyvtár felülírja ezen az eszköz jelenlegi könyvtárát.\n\nBiztosan folytatod?"
+                "A felhőből betöltött BURTONIA könyvtár felülírja ezen az eszköz jelenlegi könyvtárát.\n\nBiztosan folytatod?"
 
-                    );
+            );
 
+            if (!confirmed) return;
 
-                if (!confirmed) {
+            const success = await pullCloudDB(true);
 
-                    return;
+            if (
+                success &&
+                typeof render === "function"
+            ) {
 
-                }
+                render();
 
+            }
 
-                const success =
-                    await pullCloudDB(true);
-
-
-                if (
-                    success &&
-                    typeof render === "function"
-                ) {
-
-                    render();
-
-                }
-
-            };
+        };
 
     }
-
 
     updateCloudUI();
 
