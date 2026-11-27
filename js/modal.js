@@ -1,3 +1,4 @@
+
 /* ===================================
    BURTONIA - Modal
 =================================== */
@@ -7,34 +8,19 @@
    MŰFAJOK
 =================================== */
 
-function renderGenreOptions(
-    type,
-    selectedGenres = []
-) {
+function renderGenreOptions(type, selectedGenres = []) {
 
-    const container =
-        document.getElementById(
-            "genreContainer"
-        );
-
+    const container = document.getElementById("genreContainer");
 
     if (!container) {
-
         return;
-
     }
 
+    container.innerHTML = "";
 
-    container.innerHTML =
-        "";
-
-
-    /* ===================================
-       FILM / SOROZAT / ANIME
-    =================================== */
+    /* FILM / SOROZAT / ANIME */
 
     const mediaGenres = [
-
         "Akció",
         "Animáció",
         "Anime",
@@ -63,16 +49,11 @@ function renderGenreOptions(
         "Western",
         "Vígjáték",
         "Életrajzi"
-
     ];
 
-
-    /* ===================================
-       KÖNYVEK
-    =================================== */
+    /* KÖNYVEK */
 
     const bookGenres = [
-
         "Fantasy",
         "Krimi",
         "Thriller",
@@ -98,16 +79,9 @@ function renderGenreOptions(
         "Vallás",
         "Filozófia",
         "Tudomány"
-
     ];
 
-
-    /* ===================================
-       MEGFELELŐ MŰFAJLISTA
-       
-       .slice() azért kell, hogy az
-       eredeti tömböt ne módosítsuk.
-    =================================== */
+    /* MEGFELELŐ MŰFAJLISTA */
 
     const genres = (
         type === "book"
@@ -115,87 +89,37 @@ function renderGenreOptions(
             : mediaGenres
     ).slice();
 
+    /* MAGYAR ABC SZERINTI RENDEZÉS */
 
-    /* ===================================
-       MAGYAR ABC SZERINTI RENDEZÉS
-       
-       Az ékezetes betűket is megfelelően
-       kezeli: Á, É, Í, Ó, Ö, Ő, Ú, Ü, Ű.
-    =================================== */
+    genres.sort((a, b) => {
+        return a.localeCompare(b, "hu-HU", {
+            sensitivity: "base",
+            numeric: false
+        });
+    });
 
-    genres.sort(
-        (a, b) => {
+    /* MŰFAJOK KIRAJZOLÁSA */
 
-            return a.localeCompare(
-                b,
-                "hu-HU",
-                {
-                    sensitivity: "base",
-                    numeric: false
-                }
-            );
+    genres.forEach(genre => {
 
-        }
-    );
+        const label = document.createElement("label");
 
+        const checkbox = document.createElement("input");
 
-    /* ===================================
-       MŰFAJOK KIRAJZOLÁSA
-    =================================== */
+        checkbox.type = "checkbox";
+        checkbox.value = genre;
 
-    genres.forEach(
-        genre => {
+        checkbox.checked = selectedGenres.includes(genre);
 
-            const label =
-                document.createElement(
-                    "label"
-                );
+        label.appendChild(checkbox);
 
+        label.appendChild(
+            document.createTextNode(" " + genre)
+        );
 
-            const checkbox =
-                document.createElement(
-                    "input"
-                );
+        container.appendChild(label);
 
-
-            checkbox.type =
-                "checkbox";
-
-
-            checkbox.value =
-                genre;
-
-
-            /*
-               Szerkesztéskor a már kiválasztott
-               műfajok továbbra is bepipálva
-               maradnak.
-            */
-
-            checkbox.checked =
-                selectedGenres.includes(
-                    genre
-                );
-
-
-            label.appendChild(
-                checkbox
-            );
-
-
-            label.appendChild(
-                document.createTextNode(
-                    " " + genre
-                )
-            );
-
-
-            container.appendChild(
-                label
-            );
-
-        }
-    );
+    });
 
 }
 
@@ -204,126 +128,62 @@ function renderGenreOptions(
    MODAL MEGNYITÁSA
 =================================== */
 
-function openModal(
-    type = "movie"
-) {
+function openModal(type = "movie") {
 
-    editMode =
-        false;
+    editMode = false;
 
+    selectedItem = null;
 
-    selectedItem =
-        null;
+    if (!modal) {
+        console.error("A modal elem nem található!");
+        return;
+    }
 
+    modal.style.display = "flex";
 
-    modal.style.display =
-        "flex";
-
-
-    /* ===================================
-       CÍM
-    =================================== */
+    /* CÍM */
 
     const typeTitles = {
-
-        movie:
-            "Új film",
-
-        series:
-            "Új sorozat",
-
-        anime:
-            "Új anime",
-
-        book:
-            "Új könyv"
-
+        movie: "Új film",
+        series: "Új sorozat",
+        anime: "Új anime",
+        book: "Új könyv"
     };
 
+    modalTitle.textContent = typeTitles[type] || "Új elem";
 
-    modalTitle.textContent =
-        typeTitles[type] ||
-        "Új elem";
+    /* ALAPADATOK TÖRLÉSE */
 
+    itemTitle.value = "";
+    itemOriginalTitle.value = "";
+    itemCover.value = "";
+    itemCoverUrl.value = "";
+    itemFinished.value = "";
+    itemYear.value = "";
 
-    /* ===================================
-       ALAPADATOK TÖRLÉSE
-    =================================== */
+    /* BORÍTÓ */
 
-    itemTitle.value =
-        "";
+    updateCoverPreview("");
 
+    /* TÍPUS */
 
-    itemOriginalTitle.value =
-        "";
+    itemType.value = type;
 
-
-    itemCover.value =
-        "";
-
-
-    itemCoverUrl.value =
-        "";
-
-
-    itemFinished.value =
-        "";
-
-
-    itemYear.value =
-        "";
-
-
-    /* ===================================
-       BORÍTÓ
-    =================================== */
-
-    updateCoverPreview(
-        ""
-    );
-
-
-    /* ===================================
-       TÍPUS
-    =================================== */
-
-    itemType.value =
-        type;
-
-
-    /* ===================================
-       ÁLLAPOT
-    =================================== */
+    /* ÁLLAPOT */
 
     refreshStatusUI();
 
+    itemStatus.value = "planned";
 
-    itemStatus.value =
-        "planned";
+    /* MŰFAJOK */
 
+    renderGenreOptions(type, []);
 
-    /* ===================================
-       MŰFAJOK
-    =================================== */
+    /* LISTÁK */
 
-    renderGenreOptions(
-        type,
-        []
-    );
+    renderListCheckboxes([]);
 
-
-    /* ===================================
-       LISTÁK
-    =================================== */
-
-    renderListCheckboxes(
-        []
-    );
-
-
-    /* ===================================
-       FAB BEZÁRÁSA
-    =================================== */
+    /* FAB BEZÁRÁSA */
 
     closeFab();
 
@@ -336,64 +196,57 @@ function openModal(
 
 function closeModal() {
 
-    modal.style.display =
-        "none";
+    if (!modal) {
+        return;
+    }
 
+    modal.style.display = "none";
 
-    selectedItem =
-        null;
+    selectedItem = null;
 
-
-    editMode =
-        false;
+    editMode = false;
 
 }
 
 
 /* ===================================
-   MÉGSE
+   MÉGSE GOMB
 =================================== */
 
-cancelItem.onclick =
-    closeModal;
+if (cancelItem) {
+    cancelItem.onclick = closeModal;
+}
 
 
 /* ===================================
    HÁTTÉRRE KATTINTÁS
 =================================== */
 
-modal.onclick =
-    e => {
+if (modal) {
 
-        if (
-            e.target === modal
-        ) {
+    modal.onclick = function(e) {
 
+        if (e.target === modal) {
             closeModal();
-
         }
 
     };
 
+}
+
 
 /* ===================================
-   ESCAPE
+   ESCAPE BILLENTYŰ
 =================================== */
 
-document.addEventListener(
-    "keydown",
-    e => {
+document.addEventListener("keydown", function(e) {
 
-        if (
-            e.key === "Escape"
-        ) {
+    if (e.key === "Escape") {
 
-            closeModal();
+        closeModal();
 
-            closeFab();
-
-        }
+        closeFab();
 
     }
-);
-```
+
+});
